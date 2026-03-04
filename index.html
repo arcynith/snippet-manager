@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Snippet Manager — Simpan Potongan Kode</title>
+    <meta
+      name="description"
+      content="Simpan potongan kode favorit dengan syntax highlighting, tag, dan copy cepat."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      :root {
+        --bg: #0d1117;
+        --card: #161b22;
+        --card2: #1c2333;
+        --text: #c9d1d9;
+        --dim: #484f58;
+        --line: #21262d;
+        --green: #3fb950;
+        --green-bg: rgba(63, 185, 80, 0.08);
+        --blue: #58a6ff;
+        --amber: #e3b341;
+        --rose: #f85149;
+        --font: "Inter Tight", sans-serif;
+        --mono: "Fira Code", monospace;
+        --space-sm: clamp(6px, 1.5vw, 12px);
+        --space-md: clamp(12px, 2.5vw, 20px);
+        --space-lg: clamp(20px, 3vw, 32px);
+        --radius: 8px;
+      }
+      body {
+        font-family: var(--font);
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        font-size: clamp(13px, 1.5vw, 15px);
+        line-height: 1.5;
+      }
+      .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 clamp(16px, 5vw, 40px);
+      }
+      header {
+        padding: var(--space-lg) 0 var(--space-md);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--space-sm);
+      }
+      .badge {
+        font-family: var(--mono);
+        font-size: 9px;
+        color: var(--green);
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      h1 {
+        font-size: clamp(22px, 4vw, 36px);
+        font-weight: 800;
+      }
+      h1 span {
+        color: var(--green);
+      }
+      .subtitle {
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .btn-add {
+        padding: 10px 18px;
+        background: var(--green);
+        color: var(--bg);
+        border: none;
+        border-radius: var(--radius);
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        font-family: var(--font);
+      }
+
+      .toolbar {
+        display: flex;
+        gap: 8px;
+        margin: var(--space-md) 0;
+        flex-wrap: wrap;
+      }
+      .search {
+        flex: 1;
+        min-width: 200px;
+        padding: 10px 14px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        font-size: 13px;
+        outline: none;
+        color: var(--text);
+        min-height: 40px;
+        font-family: var(--font);
+      }
+      .search:focus {
+        border-color: var(--green);
+      }
+      .lang-pill {
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--card);
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--dim);
+        cursor: pointer;
+        transition: all 0.2s;
+        min-height: 32px;
+        display: inline-flex;
+        align-items: center;
+      }
+      .lang-pill:hover,
+      .lang-pill.active {
+        background: var(--green);
+        color: var(--bg);
+        border-color: var(--green);
+      }
+
+      .snippets {
+        margin-bottom: clamp(40px, 6vw, 80px);
+      }
+      .snippet-card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        margin-bottom: var(--space-md);
+        overflow: hidden;
+      }
+      .sn-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: var(--space-md);
+        padding-bottom: 0;
+      }
+      .sn-title {
+        font-weight: 700;
+        font-size: clamp(13px, 1.5vw, 15px);
+        flex: 1;
+      }
+      .sn-lang {
+        font-family: var(--mono);
+        font-size: 10px;
+        padding: 3px 10px;
+        border-radius: 10px;
+        background: var(--green-bg);
+        color: var(--green);
+      }
+      .sn-actions {
+        display: flex;
+        gap: 4px;
+      }
+      .s-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--dim);
+        transition: color 0.2s;
+      }
+      .s-btn:hover {
+        color: var(--green);
+      }
+      .s-btn.danger:hover {
+        color: var(--rose);
+      }
+      .s-btn.copy-done {
+        color: var(--green);
+      }
+
+      .sn-code {
+        padding: var(--space-md);
+        padding-top: var(--space-sm);
+        position: relative;
+      }
+      .sn-code pre {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 12px;
+        overflow-x: auto;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--text);
+        max-height: 300px;
+        overflow-y: auto;
+      }
+      .sn-desc {
+        padding: 0 var(--space-md);
+        font-size: 11px;
+        color: var(--dim);
+        margin-top: 4px;
+      }
+      .sn-tags {
+        padding: 0 var(--space-md) var(--space-md);
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+      }
+      .sn-tag {
+        font-family: var(--mono);
+        font-size: 9px;
+        padding: 2px 8px;
+        border-radius: 8px;
+        background: rgba(88, 166, 255, 0.1);
+        color: var(--blue);
+      }
+
+      .empty {
+        text-align: center;
+        padding: clamp(40px, 6vw, 80px) 0;
+        color: var(--dim);
+      }
+
+      .modal-bg {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 1000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: var(--space-md);
+      }
+      .modal-bg.active {
+        display: flex;
+      }
+      .modal {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: var(--space-md);
+        width: 100%;
+        max-width: 560px;
+        position: relative;
+        max-height: 90vh;
+        overflow-y: auto;
+      }
+      .modal-close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        background: none;
+        border: none;
+        color: var(--dim);
+        cursor: pointer;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .modal h3 {
+        font-size: 18px;
+        margin-bottom: var(--space-md);
+      }
+      .field {
+        margin-bottom: var(--space-sm);
+      }
+      .field label {
+        display: block;
+        font-family: var(--mono);
+        font-size: 9px;
+        color: var(--dim);
+        margin-bottom: 4px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      .field input,
+      .field select,
+      .field textarea {
+        width: 100%;
+        padding: 10px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-family: var(--font);
+        font-size: 13px;
+        color: var(--text);
+        outline: none;
+        min-height: 40px;
+      }
+      .field textarea.code-input {
+        font-family: var(--mono);
+        font-size: 12px;
+        min-height: 180px;
+        resize: vertical;
+        line-height: 1.7;
+        tab-size: 2;
+      }
+      .field input:focus,
+      .field select:focus,
+      .field textarea:focus {
+        border-color: var(--green);
+      }
+      .field-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .btn-save {
+        width: 100%;
+        padding: 12px;
+        background: var(--green);
+        color: var(--bg);
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        min-height: 44px;
+        margin-top: var(--space-sm);
+      }
+
+      footer {
+        padding: var(--space-lg) 0;
+        border-top: 1px solid var(--line);
+        text-align: center;
+        font-size: 11px;
+        color: var(--dim);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <div class="badge">
+            <i data-lucide="code-2" style="width: 10px; height: 10px"></i>
+            PROJECT #50 — PRODUKTIVITAS [SQLite]
+          </div>
+          <h1>Snippet <span>Manager</span></h1>
+          <p class="subtitle">Simpan potongan kode + copy cepat</p>
+        </div>
+        <button class="btn-add" onclick="openModal()">
+          <i data-lucide="plus" style="width: 14px; height: 14px"></i> Snippet
+          Baru
+        </button>
+      </header>
+      <div class="toolbar">
+        <input
+          type="text"
+          class="search"
+          id="searchBox"
+          placeholder="Cari snippet..."
+          oninput="render()"
+        />
+        <div id="langBar"></div>
+      </div>
+      <div class="snippets" id="snippetList"></div>
+      <footer>&copy; 2026 Snippet Manager</footer>
+    </div>
+
+    <div class="modal-bg" id="modal">
+      <div class="modal">
+        <button class="modal-close" onclick="closeModal()">
+          <i data-lucide="x" style="width: 18px; height: 18px"></i>
+        </button>
+        <h3 id="modalTitle">Snippet Baru</h3>
+        <div class="field">
+          <label>Judul</label
+          ><input type="text" id="sTitle" placeholder="Nama snippet" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Bahasa</label
+            ><select id="sLang">
+              <option>JavaScript</option>
+              <option>Python</option>
+              <option>HTML</option>
+              <option>CSS</option>
+              <option>PHP</option>
+              <option>SQL</option>
+              <option>Dart</option>
+              <option>TypeScript</option>
+              <option>Bash</option>
+              <option>Go</option>
+              <option>Rust</option>
+              <option>JSON</option>
+              <option>YAML</option>
+              <option>Lain</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Tag (koma)</label
+            ><input type="text" id="sTags" placeholder="util, api" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Deskripsi</label
+          ><input type="text" id="sDesc" placeholder="Deskripsi singkat..." />
+        </div>
+        <div class="field">
+          <label>Kode</label
+          ><textarea
+            class="code-input"
+            id="sCode"
+            placeholder="// paste kode di sini..."
+            onkeydown="
+              if (event.key === 'Tab') {
+                event.preventDefault();
+                document.execCommand('insertText', false, '  ');
+              }
+            "
+          ></textarea>
+        </div>
+        <button class="btn-save" onclick="saveSnippet()">Simpan</button>
+      </div>
+    </div>
+
+    <script>
+      lucide.createIcons();
+      let db;
+      let editId = null;
+      let activeLang = null;
+      async function initDB() {
+        const SQL = await initSqlJs({
+          locateFile: (f) =>
+            `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}`,
+        });
+        const saved = localStorage.getItem("snippet_manager_db");
+        if (saved) db = new SQL.Database(new Uint8Array(JSON.parse(saved)));
+        else db = new SQL.Database();
+        db.run(
+          `CREATE TABLE IF NOT EXISTS snippets(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,lang TEXT,description TEXT,code TEXT,tags TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+        );
+        saveDB();
+        render();
+      }
+      function saveDB() {
+        localStorage.setItem(
+          "snippet_manager_db",
+          JSON.stringify(Array.from(db.export())),
+        );
+      }
+      function getAll() {
+        const r = db.exec("SELECT * FROM snippets ORDER BY id DESC");
+        if (!r.length) return [];
+        return r[0].values.map((r) => ({
+          id: r[0],
+          title: r[1],
+          lang: r[2],
+          description: r[3],
+          code: r[4],
+          tags: r[5],
+          created_at: r[6],
+        }));
+      }
+
+      function openModal(id) {
+        editId = id || null;
+        if (id) {
+          const s = getAll().find((s) => s.id === id);
+          if (!s) return;
+          document.getElementById("sTitle").value = s.title;
+          document.getElementById("sLang").value = s.lang;
+          document.getElementById("sDesc").value = s.description || "";
+          document.getElementById("sCode").value = s.code;
+          document.getElementById("sTags").value = s.tags || "";
+          document.getElementById("modalTitle").textContent = "Edit Snippet";
+        } else {
+          ["sTitle", "sDesc", "sCode", "sTags"].forEach(
+            (id) => (document.getElementById(id).value = ""),
+          );
+          document.getElementById("modalTitle").textContent = "Snippet Baru";
+        }
+        document.getElementById("modal").classList.add("active");
+      }
+      function closeModal() {
+        document.getElementById("modal").classList.remove("active");
+      }
+
+      function saveSnippet() {
+        const title = document.getElementById("sTitle").value.trim();
+        const code = document.getElementById("sCode").value;
+        if (!title || !code) return;
+        const lang = document.getElementById("sLang").value;
+        const desc = document.getElementById("sDesc").value;
+        const tags = document.getElementById("sTags").value;
+        if (editId)
+          db.run(
+            "UPDATE snippets SET title=?,lang=?,description=?,code=?,tags=? WHERE id=?",
+            [title, lang, desc, code, tags, editId],
+          );
+        else
+          db.run(
+            "INSERT INTO snippets(title,lang,description,code,tags) VALUES(?,?,?,?,?)",
+            [title, lang, desc, code, tags],
+          );
+        saveDB();
+        render();
+        closeModal();
+      }
+      function delSnippet(id) {
+        if (!confirm("Hapus snippet?")) return;
+        db.run("DELETE FROM snippets WHERE id=?", [id]);
+        saveDB();
+        render();
+      }
+
+      function copyCode(id) {
+        const s = getAll().find((s) => s.id === id);
+        if (!s) return;
+        navigator.clipboard.writeText(s.code).then(() => {
+          const btn = document.querySelector(`[data-copy="${id}"]`);
+          btn.classList.add("copy-done");
+          btn.innerHTML =
+            '<i data-lucide="check" style="width:12px;height:12px"></i>';
+          lucide.createIcons();
+          setTimeout(() => {
+            btn.classList.remove("copy-done");
+            btn.innerHTML =
+              '<i data-lucide="copy" style="width:12px;height:12px"></i>';
+            lucide.createIcons();
+          }, 2000);
+        });
+      }
+
+      function setLang(lang) {
+        activeLang = activeLang === lang ? null : lang;
+        render();
+      }
+
+      function render() {
+        const q = document.getElementById("searchBox").value.toLowerCase();
+        let snippets = getAll();
+        const langs = new Set(snippets.map((s) => s.lang).filter(Boolean));
+        document.getElementById("langBar").innerHTML = [...langs]
+          .map(
+            (l) =>
+              `<span class="lang-pill ${activeLang === l ? "active" : ""}" onclick="setLang('${l}')">${l}</span>`,
+          )
+          .join(" ");
+
+        if (activeLang)
+          snippets = snippets.filter((s) => s.lang === activeLang);
+        if (q)
+          snippets = snippets.filter((s) =>
+            (s.title + " " + s.code + " " + s.tags + " " + s.description)
+              .toLowerCase()
+              .includes(q),
+          );
+
+        const el = document.getElementById("snippetList");
+        if (!snippets.length) {
+          el.innerHTML =
+            '<div class="empty"><p style="font-size:16px">Belum ada snippet</p></div>';
+          return;
+        }
+        el.innerHTML = snippets
+          .map((s) => {
+            const tags = (s.tags || "")
+              .split(",")
+              .filter((t) => t.trim())
+              .map((t) => `<span class="sn-tag">#${t.trim()}</span>`)
+              .join("");
+            const code = s.code
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;");
+            return `<div class="snippet-card">
+      <div class="sn-header"><span class="sn-title">${s.title}</span><span class="sn-lang">${s.lang}</span>
+      <div class="sn-actions"><button class="s-btn" data-copy="${s.id}" onclick="copyCode(${s.id})" title="Copy"><i data-lucide="copy" style="width:12px;height:12px"></i></button><button class="s-btn" onclick="openModal(${s.id})"><i data-lucide="pencil" style="width:12px;height:12px"></i></button><button class="s-btn danger" onclick="delSnippet(${s.id})"><i data-lucide="trash-2" style="width:12px;height:12px"></i></button></div></div>
+      ${s.description ? `<div class="sn-desc">${s.description}</div>` : ""}
+      <div class="sn-code"><pre><code>${code}</code></pre></div>
+      ${tags ? `<div class="sn-tags">${tags}</div>` : ""}
+    </div>`;
+          })
+          .join("");
+        lucide.createIcons();
+      }
+      document.getElementById("modal").addEventListener("click", (e) => {
+        if (e.target === e.currentTarget) closeModal();
+      });
+      initDB();
+    </script>
+  </body>
+</html>
